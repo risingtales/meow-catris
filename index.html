@@ -52,7 +52,7 @@ video{width:100%;height:100%;object-fit:cover;display:block}
 <div id="controls" hidden><button id="prev" aria-label="Anterior / Previous">←</button><span data-en="Choose a scene">Escolha a cena</span><button id="next" aria-label="Próxima / Next">→</button><button id="stop" aria-label="Fechar / Close">×</button></div></article>
 </main>
 <footer id="store"><h2 data-en="Take the cats home">Leve os gatinhos para casa</h2><p id="status" data-en="Sales open soon. You can play in your browser today.">Vendas em breve. Enquanto isso, você já pode jogar pelo navegador.</p>
-<p id="disclosure" hidden></p><form id="purchase" method="post" hidden><button class="pill" id="stripe" formaction="/comprar/stripe" data-en="Card via Stripe">Cartão via Stripe</button><button class="pill" id="pix" hidden formaction="/comprar/pix">Pix 🇧🇷</button></form><form id="login"><input type="password" autocomplete="current-password" id="accessKey" required maxlength="64"><button class="pill" id="unlock"></button></form><p id="result" role="status"></p></footer>
+<p id="disclosure" hidden></p><form id="purchase" method="post" hidden><button class="pill" id="stripe" formaction="https://buy.stripe.com/28EeVdeha5IZ27k3TT7Vm00" data-en="Card via Stripe">Cartão via Stripe</button><button class="pill" id="pix" hidden formaction="https://buy.stripe.com/eVq14n2ys8Vb8vI0HH7Vm01">Pix 🇧🇷</button></form><form id="login"><input type="password" autocomplete="current-password" id="accessKey" required maxlength="64"><button class="pill" id="unlock"></button></form><p id="result" role="status"></p></footer>
 <script>
 const $=s=>document.querySelector(s);
 let frame,scene=0;
