@@ -1,1 +1,1 @@
-{"version":1,"include":["/atelier-7c94","/comprar/*"],"exclude":[]}
+{"version":1,"include":["/atelier-7c94*","/comprar/*","/api/*","/jogar*"],"exclude":[]}
