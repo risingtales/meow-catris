@@ -136,6 +136,22 @@ nav a{color:#fff6e8!important}.logo{color:#ffd23f!important;font-family:'Titan O
 h2{font-family:'Titan One',cursive;color:#173f35}
 .step,.chip{border:3px solid #173f35;box-shadow:0 6px 0 rgba(23,63,53,.25)}
 </style>
+
+<style id="svg-fun">
+h1,h2{font-family:'Titan One',cursive;letter-spacing:.02em}
+h2{background:linear-gradient(92deg,#ff5d8f,#ffb703 45%,#2ec4b6);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(2px 3px 0 rgba(23,63,53,.25))}
+.paws{position:fixed;inset:0;pointer-events:none;z-index:1;overflow:hidden}
+.paws svg{position:absolute;opacity:.16;animation:floaty 9s ease-in-out infinite}
+@keyframes floaty{0%,100%{transform:translateY(0) rotate(-8deg)}50%{transform:translateY(-26px) rotate(10deg)}}
+.wiggle{display:inline-block;animation:wig 2.4s ease-in-out infinite}
+@keyframes wig{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg) scale(1.06)}}
+</style>
+<div class="paws" aria-hidden="true">
+<svg style="left:4%;top:12%" width="70" viewBox="0 0 100 100"><g fill="#ff5d8f"><ellipse cx="50" cy="68" rx="26" ry="20"/><circle cx="22" cy="42" r="11"/><circle cx="42" cy="28" r="12"/><circle cx="63" cy="28" r="12"/><circle cx="80" cy="44" r="11"/></g></svg>
+<svg style="right:5%;top:22%;animation-delay:1.5s" width="56" viewBox="0 0 100 100"><g fill="#2ec4b6"><ellipse cx="50" cy="68" rx="26" ry="20"/><circle cx="22" cy="42" r="11"/><circle cx="42" cy="28" r="12"/><circle cx="63" cy="28" r="12"/><circle cx="80" cy="44" r="11"/></g></svg>
+<svg style="left:7%;bottom:14%;animation-delay:3s" width="60" viewBox="0 0 100 100"><g fill="#ffb703"><ellipse cx="50" cy="68" rx="26" ry="20"/><circle cx="22" cy="42" r="11"/><circle cx="42" cy="28" r="12"/><circle cx="63" cy="28" r="12"/><circle cx="80" cy="44" r="11"/></g></svg>
+<svg style="right:8%;bottom:20%;animation-delay:2s" width="84" viewBox="0 0 120 90"><rect x="5" y="25" width="50" height="50" rx="12" fill="#ff5d8f"/><rect x="60" y="25" width="50" height="50" rx="12" fill="#7b61ff"/><rect x="32" y="2" width="50" height="50" rx="12" fill="#ffd23f" opacity=".9"/></svg>
+</div>
 </head>
 <body>
 <nav><div class="nav-in">
