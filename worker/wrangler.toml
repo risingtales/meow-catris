@@ -1,0 +1,12 @@
+name = "mow-checkout"
+main = "checkout-api.js"
+compatibility_date = "2026-12-24"
+
+# Criar o KV e preencher o id:
+#   wrangler kv namespace create ORDERS
+[[kv_namespaces]]
+binding = "ORDERS"
+id = "PREENCHER_ID_DO_KV"
+
+# Segredos (não colocar aqui; usar `wrangler secret put NOME`):
+#   MP_ACCESS_TOKEN, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, GAME_URL, SITE_URL
