@@ -485,5 +485,27 @@ function resize(){r.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerH
 })();
 </script>
 <div style="text-align:center;padding:22px"><h2>Contato 🐾</h2><p>Dúvida, suporte ou quer ajudar os gatinhos?</p><a href="mailto:julian.g.oliveira@gmail.com" style="display:inline-block;margin:6px;padding:14px 24px;border-radius:999px;background:#fff;color:#173f35;font-weight:700;text-decoration:none;border:3px solid #173f35">✉️ julian.g.oliveira@gmail.com</a><a href="https://wa.me/5541996539945?text=Oi!%20Quero%20saber%20do%20Meow-Catris%20%F0%9F%90%B1" style="display:inline-block;margin:6px;padding:14px 24px;border-radius:999px;background:#25D366;color:#fff;font-weight:700;text-decoration:none;border:3px solid #173f35">💬 WhatsApp</a></div>
+<script>
+(function(){if(!window.THREE)return;var c=document.createElement('canvas');c.style.cssText='position:fixed;inset:0;z-index:-1;pointer-events:none';document.body.appendChild(c);
+var r=new THREE.WebGLRenderer({canvas:c,alpha:true});var sc=new THREE.Scene();var cam=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,.1,100);cam.position.z=14;
+var cols=[0xff5d8f,0xffb703,0x2ec4b6,0xff8fab];var paws=[];
+function paw(color){var g=new THREE.Group();var mat=new THREE.MeshStandardMaterial({color:color,roughness:.3});
+var main=new THREE.Mesh(new THREE.SphereGeometry(.55,24,24),mat);main.scale.set(1,.85,.5);g.add(main);
+[[-.55,.55],[ -.2,.75],[.2,.75],[.55,.55]].forEach(function(pos){var toe=new THREE.Mesh(new THREE.SphereGeometry(.22,20,20),mat);toe.position.set(pos[0],pos[1],0);toe.scale.z=.5;g.add(toe);});return g;}
+for(var i=0;i<36;i++){var p=paw(cols[i%4]);p.position.set((Math.random()-.5)*24,(Math.random()-.5)*14,(Math.random()-.5)*5);p.rotation.z=Math.random()*3;sc.add(p);paws.push(p);}
+sc.add(new THREE.AmbientLight(0xffffff,.9));var l=new THREE.PointLight(0xffffff,1.1);l.position.set(5,5,8);sc.add(l);
+function resize(){r.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();}addEventListener('resize',resize);resize();
+(function anim(t){requestAnimationFrame(anim);paws.forEach(function(p,i){p.rotation.y=Math.sin(t*.001+i)*.6;p.position.y+=Math.sin(t*.0012+i)*.004;});r.render(sc,cam);})(0);
+})();
+</script>
+<section style="text-align:center"><h2>Veja, sinta, queira jogar 🐱</h2>
+<div style="position:relative;max-width:520px;margin:auto">
+<video id="car-video" src="gameplay.mp4" autoplay muted loop playsinline controls style="width:100%;aspect-ratio:9/16;object-fit:cover"></video>
+<button onclick="document.getElementById('car-video').currentTime=0" style="position:absolute;left:8px;top:45%;font-size:28px;border-radius:50%;border:3px solid #173f35;background:#fff;cursor:pointer">‹</button>
+<button onclick="var v=document.getElementById('car-video');v.currentTime=Math.min(v.duration-1,v.currentTime+3)" style="position:absolute;right:8px;top:45%;font-size:28px;border-radius:50%;border:3px solid #173f35;background:#fff;cursor:pointer">›</button>
+</div>
+<p><b>Jelly • Prado mágico • Sushi • Carinho • Dupla perfeita • Purr-Crush</b></p>
+<a href="https://buy.stripe.com/eVq14n2ys8Vb8vI0HH7Vm01" style="display:inline-block;padding:18px 34px;border-radius:999px;background:#ff5d8f;color:#fff;font-weight:900;font-size:1.3rem;text-decoration:none;border:3px solid #173f35">Quero jogar agora 🐾</a>
+</section>
 </body>
 </html>
