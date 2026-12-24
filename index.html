@@ -101,7 +101,7 @@ function show(index=0){
  seek(index);$('article').scrollIntoView({block:'center',behavior:'smooth'})
 }
 $('#watch').onclick=$('#preview').onclick=()=>show(1);
-function seek(n){scene=(n+8)%8;thumbs.forEach((b,i)=>b.setAttribute('aria-pressed',i===scene));frame.src='scene'+scene+'.mp4';frame.play().catch(()=>{})}
+function seek(n){scene=(n+8)%8;thumbs.forEach((b,i)=>b.setAttribute('aria-pressed',i===scene));fetch('scene'+scene+'.b64').then(r=>r.text()).then(b=>{frame.src='data:video/mp4;base64,'+b;frame.play().catch(()=>{})}).catch(()=>{})}
 $('#prev').onclick=()=>seek(scene-1);$('#next').onclick=()=>seek(scene+1);
 $('#stop').onclick=()=>{frame.pause();frame.remove();frame=null;scene=0;thumbs.forEach(b=>b.removeAttribute('aria-pressed'));$('#controls').hidden=true;$('#watch').hidden=false;$('figure').classList.remove('active')};
 </script><script src="store.js"></script><script type="module">import('./paws.mjs').catch(()=>{})</script></body></html>
