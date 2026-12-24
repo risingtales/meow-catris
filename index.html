@@ -173,6 +173,7 @@ p,.lead{font-size:1.12rem;line-height:1.55;font-weight:500}
   <button class="btn small" onclick="openCheckout('pix')">Jogar agora</button>
 </div></nav>
 
+<div style="text-align:center;font-size:clamp(34px,7vw,58px);letter-spacing:10px;margin:6px 0">🇧🇷 🇺🇸</div>
 <section style="text-align:center;padding:18px 12px 6px">
 <h2 style="font-family:'Titan One',cursive;color:#173f35;font-size:clamp(30px,6vw,58px);margin:8px 0">🎮 Gameplay do Meow-Catris</h2>
 <video src="gameplay.mp4" autoplay muted loop playsinline controls style="width:min(94vw,520px);aspect-ratio:9/16;object-fit:cover;border:8px solid #173f35;border-radius:32px;box-shadow:0 30px 70px rgba(23,63,53,.4);background:#000"></video>
@@ -431,6 +432,32 @@ const track=document.getElementById('strip-track'); track.innerHTML+=track.inner
 // revelar ao rolar
 const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)e.target.classList.add('in')}),{threshold:.12});
 document.querySelectorAll('.reveal').forEach(el=>io.observe(el));
+</script>
+<script id="idioma-regiao">
+(function(){
+ var lang=(navigator.language||'pt').toLowerCase().indexOf('pt')===0?'pt':'en';
+ var dict={
+  '🎮 Gameplay do Meow-Catris':'🎮 Meow-Catris Gameplay',
+  'Encaixe os gatinhos para dormir 💤 Feito para humanos.':'Fit the kittens in for a nap 💤 Made for humans.',
+  'Olha que fofura. O jogo completo libera após o pagamento — feito para humanos.':'Look at this cuteness. The full game unlocks after payment — made for humans.',
+  '🔒 Jogo completo bloqueado':'🔒 Full game locked',
+  'Pague no Pix 🇧🇷 ou cartão 🇺🇸 e receba seu token de liberação.':'Pay by Pix 🇧🇷 or card 🇺🇸 and get your unlock token.',
+  'Desbloquear e jogar 🐱':'Unlock and play 🐱',
+  'Pronto para a soneca? 🐱':'Ready for the nap? 🐱',
+  'Comprar no Pix 🐾':'Buy with Pix 🐾',
+  'Jogar agora':'Play now'
+ };
+ function apply(l){
+  document.documentElement.lang=l==='pt'?'pt-BR':'en';
+  if(l==='en'){document.querySelectorAll('h1,h2,h3,p,button,a,div,span').forEach(function(el){if(el.children.length===0&&dict[el.textContent.trim()])el.textContent=dict[el.textContent.trim()];});}
+ }
+ var bar=document.createElement('div');
+ bar.style.cssText='text-align:center;padding:10px;font-weight:900';
+ bar.innerHTML='<button onclick="location.reload()" style="font:inherit;border:3px solid #173f35;background:#fff;border-radius:999px;padding:6px 16px;cursor:pointer">🇧🇷 Português</button> <button id="btn-en" style="font:inherit;border:3px solid #173f35;background:#fff;border-radius:999px;padding:6px 16px;cursor:pointer">🇺🇸 English</button>';
+ document.body.prepend(bar);
+ document.getElementById('btn-en').onclick=function(){apply('en')};
+ apply(lang);
+})();
 </script>
 </body>
 </html>
