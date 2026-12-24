@@ -275,7 +275,9 @@ h2{background:linear-gradient(92deg,#ff5d8f,#ffb703 45%,#2ec4b6);-webkit-backgro
         <button class="tab" id="tab-card" onclick="setMethod('card')">🇺🇸 Card<br>US$ 4.99</button>
       </div>
       <label>Seu e-mail (para recuperar seu acesso)<br>
-      <input type="email" id="email" placeholder="voce@email.com" autocomplete="email"></label>
+      <input type="email" id="email" placeholder="voce@email.com" autocomplete="email" required></label>
+      <label>Seu telefone / WhatsApp (obrigatório)
+      <input type="tel" id="phone" placeholder="(41) 99999-9999" autocomplete="tel" required></label>
       <div id="sim-note"></div>
       <div id="pay-area"></div>
       <button class="btn" id="pay-btn" onclick="startPayment()">Pagar e desbloquear</button>
@@ -345,7 +347,7 @@ async function startPayment(){
       $('pay-area').innerHTML = '<div class="qrbox"><img alt="QR Code Pix" src="data:image/png;base64,'+data.qr_code_base64+'">'
         + '<div class="code">'+data.qr_code+'</div>'
         + '<button class="btn" onclick="navigator.clipboard.writeText(\''+data.qr_code+'\')">Copiar código Pix</button></div>';
-      $('status').innerHTML = '<span class="spin"></span> Aguardando pagamento… o desbloqueio é automático.';
+      $('status').innerHTML = '<span class="spin"></span> Aguardando pagamento… aguardando autorização manual.';
       poll();
     } else {
       // Stripe Embedded Checkout monta o formulário de cartão aqui dentro.
@@ -380,17 +382,14 @@ function poll(){
 }
 
 function simulate(email){
-  if(method==='pix'){
-    $('pay-area').innerHTML = pixBox();
-    $('status').innerHTML = '💌 Pagou? Envie o comprovante no direct do <a href="https://instagram.com/playrisingtales" target="_blank">@playrisingtales</a> que liberamos seu acesso online. O desbloqueio automático está a caminho!';
-    return;
-  } else {
-    $('pay-area').innerHTML = '<div class="sim">💳 Aqui entra o formulário de cartão do Stripe, dentro desta página.</div>';
-    $('status').innerHTML = '<span class="spin"></span> Simulando confirmação do cartão…';
-  }
-  setTimeout(()=>unlock('#', 'SIMULACAO-' + Math.random().toString(36).slice(2,8).toUpperCase()), 2600);
+  const phone=($('phone')?$('phone').value.trim():'');
+  if(!phone || phone.replace(/\D/g,'').length<8){ $('status').textContent='Digite seu telefone/WhatsApp para liberarmos seu acesso.'; return; }
+  const token='MC-'+Math.random().toString(36).slice(2,6).toUpperCase()+'-'+Math.random().toString(36).slice(2,6).toUpperCase();
+  if(method==='pix'){ $('pay-area').innerHTML = pixBox(); }
+  const subject=encodeURIComponent('[Meow-Catris] Novo pagamento aguardando autorização '+token);
+  const body=encodeURIComponent('Token: '+token+'\nE-mail do comprador: '+email+'\nTelefone/WhatsApp: '+phone+'\nMétodo: '+(method==='pix'?'Pix R$ 19,90':'Cartão US$ 4.99')+'\n\nJulian: confira o pagamento e autorize a liberação para esta pessoa.');
+  $('status').innerHTML='🎟️ Seu token: <b>'+token+'</b><br>Pagou? Toque para nos avisar — conferimos e <b>autorizamos sua liberação</b> pelo e-mail/telefone informado. O jogo <b>não</b> libera automaticamente.<br><a class="btn small" style="display:inline-block;margin-top:10px;text-decoration:none" href="mailto:julian.g.oliveira@gmail.com?subject='+subject+'&body='+body+'">📧 Avisar pagamento e pedir liberação</a>';
 }
-
 function unlock(url, license){
   $('co-body').style.display='none';
   $('unlocked').style.display='block';
