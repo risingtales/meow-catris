@@ -21,7 +21,9 @@ const run=(env,sql,...args)=>env.DB.prepare(sql).bind(...args);
 const ready=e=>!!(e.DB&&e.SITE_URL&&e.STRIPE_KEY&&e.PRICE_ID&&e.STRIPE_WEBHOOK_SECRET&&e.ACCESS_SECRET?.length>=32&&e.RESEND_KEY&&e.MAIL_FROM&&e.SALES==='on');
 async function stripe(e,path,params){
  const response=await fetch('https://api.stripe.com/v1/'+path,{headers:{Authorization:'Bearer '+e.STRIPE_KEY},...(params?{method:'POST',body:new URLSearchParams(params)}:{})});
- if(!response.ok)throw Error('Stripe');return response.json()
+ const data=await response.json().catch(()=>({}));
+ if(!response.ok){const err=Error('Stripe');const se=data.error||{};err.stripe={status:response.status,code:se.code||null,type:se.type||null,param:se.param||null,message:String(se.message||'').replace(/(rk|sk|whsec)_[A-Za-z0-9_]+/g,'<redacted>').slice(0,300)};console.error('stripe_error',JSON.stringify(err.stripe));throw err}
+ return data
 }
 async function grant(e,id){
  if(!/^cs_(live|test)_[a-zA-Z0-9]+$/.test(id))return;
@@ -102,4 +104,4 @@ async function route(req,e){
  }
  return reply('',404)
 }
-export default {async fetch(req,env){try{return await route(req,env)}catch{return reply('Serviço temporariamente indisponível',503)}}}
+export default {async fetch(req,env){try{return await route(req,env)}catch(err){if(err?.stripe&&new URL(req.url).pathname.startsWith('/comprar/'))return reply(JSON.stringify({diag:'stripe',...err.stripe}),503,{'Content-Type':'application/json'});console.error('route_error',String(err?.message||err));return reply('Serviço temporariamente indisponível',503)}}}
