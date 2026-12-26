@@ -18,7 +18,7 @@ const reply=(body='',status=200,extra={})=>new Response(body,{status,headers:{'C
 const html=s=>reply(s,200,{'Content-Type':'text/html;charset=utf-8'});
 const go=(location,c)=>reply('',303,{Location:location,...(c?{'Set-Cookie':c}:{})});
 const run=(env,sql,...args)=>env.DB.prepare(sql).bind(...args);
-const ready=e=>!!(e.DB&&e.SITE_URL&&e.STRIPE_KEY&&e.PRICE_ID&&e.STRIPE_WEBHOOK_SECRET&&e.ACCESS_SECRET?.length>=32&&e.RESEND_KEY&&e.MAIL_FROM&&e.SALES==='on');
+const ready=e=>!!(e.DB&&e.SITE_URL&&e.STRIPE_KEY&&e.PRICE_ID&&e.STRIPE_WEBHOOK_SECRET&&e.ACCESS_SECRET?.length>=32&&(e.BREVO_KEY||(e.RESEND_KEY&&e.MAIL_FROM))&&e.SALES==='on');
 async function stripe(e,path,params){
  const response=await fetch('https://api.stripe.com/v1/'+path,{headers:{Authorization:'Bearer '+e.STRIPE_KEY},...(params?{method:'POST',body:new URLSearchParams(params)}:{})});
  const data=await response.json().catch(()=>({}));
@@ -26,6 +26,26 @@ async function stripe(e,path,params){
  return data
 }
 const PRODUCT_ID='prod_VrzdKM0JPj4eqQ',PRICE_BRL='price_1UqFikFfZpTWdwR9daqJOFb9',PAYMENT_LINKS=['plink_1UqFj0FfZpTWdwR9Qb75dTJI','plink_1UqFiCFfZpTWdwR96FNMtA5b'];
+
+async function sendAccessEmail(e,email,code){
+ const link=e.SITE_URL+'/#access='+code;
+ const subject='Meow-Catris \u2022 Seu acesso / Your access';
+ const text='Pagamento confirmado! Abra o jogo pelo seu link pessoal. Guarde a chave e n\u00e3o a compartilhe.\nPayment confirmed! Open your personal link to play. Keep your key private.\n\n'+link+'\n\nChave / Access key\n'+code;
+ if(e.BREVO_KEY){
+  try{
+   const r=await fetch('https://api.brevo.com/v3/smtp/email',{method:'POST',headers:{'api-key':e.BREVO_KEY,'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({sender:{name:'Meow-Catris',email:'julian.g.oliveira@gmail.com'},to:[{email}],subject,textContent:text})});
+   const data=await r.json().catch(()=>({}));
+   if(r.ok)return{ok:true,provider:'brevo',status:r.status,messageId:data.messageId||null};
+   console.error('brevo_failed',r.status);
+  }catch(err){console.error('brevo_error',String(err?.message||err))}
+ }
+ if(e.RESEND_KEY&&e.MAIL_FROM){
+  const r=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+e.RESEND_KEY,'Content-Type':'application/json'},body:JSON.stringify({from:e.MAIL_FROM,to:[email],subject,text})});
+  const data=await r.json().catch(()=>({}));
+  return{ok:r.ok,provider:'resend',status:r.status,messageId:data.id||null}
+ }
+ return{ok:false,provider:'none',status:0,messageId:null}
+}
 async function grant(e,id){
  if(!/^cs_(live|test)_[a-zA-Z0-9]+$/.test(id))return null;
  const s=await stripe(e,'checkout/sessions/'+id+'?expand[]=line_items');
@@ -37,9 +57,8 @@ async function grant(e,id){
  await run(e,'INSERT OR IGNORE INTO purchases(id,intent,email,phone,name,paid_at,amount,access_hash,browser_hash) VALUES(?,?,?,?,?,?,?,?,?)',id,s.payment_intent,d.email,d.phone||'',d.individual_name||d.name||'',now(),s.amount_total,await hash(code),s.metadata?.browser||random()).run();
  const order=await run(e,'SELECT sent,revoked FROM purchases WHERE id=? AND intent NOT IN (SELECT intent FROM revocations)',id).first();
  if(!order||order.sent||order.revoked)return code;
- const link=e.SITE_URL+'/#access='+code;
- const mail=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+e.RESEND_KEY,'Content-Type':'application/json','Idempotency-Key':'meow-'+id},body:JSON.stringify({from:e.MAIL_FROM,to:[d.email],subject:'Meow-Catris • Seu acesso / Your access',text:'Pagamento confirmado! Abra o jogo pelo seu link pessoal. Guarde a chave e não a compartilhe.\nPayment confirmed! Open your personal link to play. Keep your key private.\n\n'+link+'\n\nChave / Access key\n'+code})});
- if(!mail.ok){console.error('mail_failed',mail.status);throw Error('Email')}
+ const mail=await sendAccessEmail(e,d.email,code);
+ if(!mail.ok){console.error('mail_failed',mail.provider,mail.status);throw Error('Email')}
  await run(e,'UPDATE purchases SET sent=1 WHERE id=?',id).run();
  return code
 }
@@ -95,6 +114,17 @@ async function route(req,e){
   const orderKey=read(req,'order');
   const mine=!!orderKey&&equal(row.browser_hash,await hash(orderKey));
   return reply(JSON.stringify(mine?{ok:true,key:await mac(e.ACCESS_SECRET,'meow-v1|'+id)}:{ok:true}),200,{'Content-Type':'application/json'})
+ }
+ if(p==='/api/resend-key'&&req.method==='POST'){
+  if(!e.DB||!e.SITE_URL)return reply('',503);
+  let body={};try{body=JSON.parse(await req.text())}catch{return reply('',400)}
+  const email=String(body.email||'').trim().toLowerCase(),code=String(body.key||'').trim();
+  if(!/^[^@\s]+@[^@\s]+$/.test(email)||!/^[a-f0-9]{64}$/.test(code))return reply('',400);
+  const row=await run(e,'SELECT id,email FROM purchases WHERE access_hash=? AND lower(email)=? AND revoked=0 AND intent NOT IN (SELECT intent FROM revocations)',await hash(code),email).first();
+  if(!row)return reply('',401);
+  const mail=await sendAccessEmail(e,row.email,code);
+  if(mail.ok)await run(e,'UPDATE purchases SET sent=1 WHERE id=?',row.id).run();
+  return reply(JSON.stringify({ok:mail.ok,provider:mail.provider,status:mail.status,messageId:mail.messageId}),mail.ok?200:502,{'Content-Type':'application/json'})
  }
  if(p==='/api/access'&&req.method==='POST'){
   if(!e.DB)return reply('',503);
