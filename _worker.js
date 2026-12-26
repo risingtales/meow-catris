@@ -70,6 +70,13 @@ async function route(req,e){
  if(p==='/atelier-7c94'||p==='/atelier-7c94/clientes')return admin(req,e,u);
  if(p==='/api/stripe'&&req.method==='POST')return webhook(req,e);
  if(req.method==='POST'&&req.headers.get('origin')!==u.origin)return reply('',403);
+ if(p==='/api/diag'&&req.method==='POST'){
+  const out={};
+  try{const pr=await stripe(e,'prices/'+e.PRICE_ID);out.price={id:pr.id,currency:pr.currency,unit_amount:pr.unit_amount,active:pr.active,livemode:pr.livemode,product:pr.product,type:pr.type}}catch(err){out.price_error=err.stripe||String(err.message)}
+  try{const pl=await stripe(e,'payment_links?limit=10');out.payment_links=(pl.data||[]).map(x=>({id:x.id,active:x.active,currency:x.currency,livemode:x.livemode,url_host:(()=>{try{return new URL(x.url).host}catch{return null}})()}))}catch(err){out.plink_error=err.stripe||String(err.message)}
+  try{const acct=await stripe(e,'account');out.account={country:acct.country,default_currency:acct.default_currency,charges_enabled:acct.charges_enabled,payouts_enabled:acct.payouts_enabled,details_submitted:acct.details_submitted,capabilities:Object.fromEntries(Object.entries(acct.capabilities||{}).filter(([k])=>['card_payments','pix_payments','transfers'].includes(k)))}}catch(err){out.account_error=err.stripe||String(err.message)}
+  return reply(JSON.stringify(out),200,{'Content-Type':'application/json'})
+ }
  if(p==='/api/shop'){
   const on=ready(e)&&u.origin===e.SITE_URL;
   return reply(JSON.stringify({card:on,pix:on&&e.PIX==='on'}))
@@ -78,7 +85,7 @@ async function route(req,e){
   const pix=p.endsWith('pix');
   if(!ready(e)||u.origin!==e.SITE_URL||req.method!=='POST'||pix&&e.PIX!=='on')return reply('',403);
   const key=random();
-  const session=await stripe(e,'checkout/sessions',{mode:'payment',currency:'brl','payment_method_types[0]':pix?'pix':'card','line_items[0][price]':e.PRICE_ID,'line_items[0][quantity]':'1','phone_number_collection[enabled]':'true','name_collection[individual][enabled]':'true','name_collection[individual][optional]':'false','metadata[product]':'meow-catris','metadata[browser]':await hash(key),success_url:u.origin+'/?paid=1',cancel_url:u.origin+'/#store'});
+  const session=await stripe(e,'checkout/sessions',{mode:'payment',currency:'brl','allowed_payment_method_types[0]':pix?'pix':'card','line_items[0][price]':e.PRICE_ID,'line_items[0][quantity]':'1','phone_number_collection[enabled]':'true','name_collection[individual][enabled]':'true','name_collection[individual][optional]':'false','metadata[product]':'meow-catris','metadata[browser]':await hash(key),success_url:u.origin+'/?paid=1',cancel_url:u.origin+'/#store'});
   return go(session.url,cookie('order',key,86400))
  }
  if(p==='/api/access'&&req.method==='POST'){
