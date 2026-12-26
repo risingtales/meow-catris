@@ -25,19 +25,23 @@ async function stripe(e,path,params){
  if(!response.ok){const err=Error('Stripe');const se=data.error||{};err.stripe={status:response.status,code:se.code||null,type:se.type||null,param:se.param||null,message:String(se.message||'').replace(/(rk|sk|whsec)_[A-Za-z0-9_]+/g,'<redacted>').slice(0,300)};console.error('stripe_error',JSON.stringify(err.stripe));throw err}
  return data
 }
+const PRODUCT_ID='prod_VrzdKM0JPj4eqQ',PRICE_BRL='price_1UqFikFfZpTWdwR9daqJOFb9',PAYMENT_LINKS=['plink_1UqFj0FfZpTWdwR9Qb75dTJI','plink_1UqFiCFfZpTWdwR96FNMtA5b'];
 async function grant(e,id){
- if(!/^cs_(live|test)_[a-zA-Z0-9]+$/.test(id))return;
+ if(!/^cs_(live|test)_[a-zA-Z0-9]+$/.test(id))return null;
  const s=await stripe(e,'checkout/sessions/'+id+'?expand[]=line_items');
  const lines=s.line_items?.data||[],d=s.customer_details;
- if(s.id!==id||s.mode!=='payment'||s.payment_status!=='paid'||s.status!=='complete'||s.currency!=='brl'||!(s.amount_total>0)||lines.length!==1||lines[0].price.id!==e.PRICE_ID||lines[0].quantity!==1||s.metadata?.product!=='meow-catris'||!s.payment_intent)return;
- if(!d?.email||!d.phone||!(d.individual_name||d.name)||!s.metadata.browser)throw Error('Incomplete checkout');
+ const ours=s.metadata?.product==='meow-catris',plink=PAYMENT_LINKS.includes(s.payment_link);
+ if(s.id!==id||s.mode!=='payment'||s.payment_status!=='paid'||s.status!=='complete'||!['brl','usd'].includes(s.currency)||!(s.amount_total>0)||lines.length!==1||lines[0].quantity!==1||lines[0].price?.product!==(e.PRODUCT_ID||PRODUCT_ID)||(!ours&&!plink)||!s.payment_intent)return null;
+ if(!d?.email){console.error('grant_no_email');return null}
  const code=await mac(e.ACCESS_SECRET,'meow-v1|'+id);
- await run(e,'INSERT OR IGNORE INTO purchases(id,intent,email,phone,name,paid_at,amount,access_hash,browser_hash) VALUES(?,?,?,?,?,?,?,?,?)',id,s.payment_intent,d.email,d.phone,d.individual_name||d.name,now(),s.amount_total,await hash(code),s.metadata.browser).run();
+ await run(e,'INSERT OR IGNORE INTO purchases(id,intent,email,phone,name,paid_at,amount,access_hash,browser_hash) VALUES(?,?,?,?,?,?,?,?,?)',id,s.payment_intent,d.email,d.phone||'',d.individual_name||d.name||'',now(),s.amount_total,await hash(code),s.metadata?.browser||random()).run();
  const order=await run(e,'SELECT sent,revoked FROM purchases WHERE id=? AND intent NOT IN (SELECT intent FROM revocations)',id).first();
- if(!order||order.sent||order.revoked)return;
+ if(!order||order.sent||order.revoked)return code;
  const link=e.SITE_URL+'/#access='+code;
  const mail=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+e.RESEND_KEY,'Content-Type':'application/json','Idempotency-Key':'meow-'+id},body:JSON.stringify({from:e.MAIL_FROM,to:[d.email],subject:'Meow-Catris • Seu acesso / Your access',text:'Pagamento confirmado! Abra o jogo pelo seu link pessoal. Guarde a chave e não a compartilhe.\nPayment confirmed! Open your personal link to play. Keep your key private.\n\n'+link+'\n\nChave / Access key\n'+code})});
- if(!mail.ok)throw Error('Email');await run(e,'UPDATE purchases SET sent=1 WHERE id=?',id).run()
+ if(!mail.ok){console.error('mail_failed',mail.status);throw Error('Email')}
+ await run(e,'UPDATE purchases SET sent=1 WHERE id=?',id).run();
+ return code
 }
 async function webhook(req,e){
  const raw=await req.text(),parts=(req.headers.get('stripe-signature')||'').split(','),ts=parts.find(x=>x.startsWith('t='))?.slice(2);
@@ -78,6 +82,7 @@ async function route(req,e){
   try{const wh=await stripe(e,'webhook_endpoints?limit=10');out.webhooks=(wh.data||[]).map(x=>({url:x.url,status:x.status,livemode:x.livemode,events:x.enabled_events}))}catch(err){out.webhook_error=err.stripe||String(err.message)}
   out.plink_items={};
   for(const pl of (out.payment_links||[])){try{const li=await stripe(e,'payment_links/'+pl.id+'/line_items?limit=5');out.plink_items[pl.id]=(li.data||[]).map(x=>({quantity:x.quantity,amount_total:x.amount_total,currency:x.currency,price:x.price&&{id:x.price.id,currency:x.price.currency,unit_amount:x.price.unit_amount,product:x.price.product}}))}catch(err){out.plink_items[pl.id]={error:err.stripe||String(err.message)}}}
+  if(u.searchParams.get('webhook')==='1'){try{const wh=await stripe(e,'webhook_endpoints?limit=10');const ep=(wh.data||[]).find(x=>x.url===e.SITE_URL+'/api/stripe');if(!ep)out.webhook_update={error:'endpoint not found'};else{const events=[...new Set([...(ep.enabled_events||[]),'checkout.session.async_payment_succeeded','checkout.session.async_payment_failed'])];const params={};events.forEach((ev,i)=>params['enabled_events['+i+']']=ev);const upd=await stripe(e,'webhook_endpoints/'+ep.id,params);out.webhook_update={status:upd.status,events:upd.enabled_events}}}catch(err){out.webhook_update={error:err.stripe||String(err.message)}}}
   try{const rd=await fetch('https://api.resend.com/domains',{headers:{Authorization:'Bearer '+e.RESEND_KEY}});const rj=await rd.json().catch(()=>({}));out.resend={status:rd.status,domains:(rj.data||[]).map(d=>({name:d.name,status:d.status,region:d.region})),error:rj.message||rj.name||null}}catch(err){out.resend={error:String(err.message)}}
   return reply(JSON.stringify(out),200,{'Content-Type':'application/json'})
  }
@@ -89,8 +94,19 @@ async function route(req,e){
   const pix=p.endsWith('pix');
   if(!ready(e)||u.origin!==e.SITE_URL||req.method!=='POST'||pix&&e.PIX!=='on')return reply('',403);
   const key=random();
-  const session=await stripe(e,'checkout/sessions',{mode:'payment',currency:'brl','allowed_payment_method_types[0]':pix?'pix':'card','line_items[0][price]':e.PRICE_ID,'line_items[0][quantity]':'1','phone_number_collection[enabled]':'true','name_collection[individual][enabled]':'true','name_collection[individual][optional]':'false','metadata[product]':'meow-catris','metadata[browser]':await hash(key),success_url:u.origin+'/?paid=1',cancel_url:u.origin+'/#store'});
+  const session=await stripe(e,'checkout/sessions',{mode:'payment',currency:pix?'brl':'usd','allowed_payment_method_types[0]':pix?'pix':'card','line_items[0][price]':pix?(e.PRICE_ID_BRL||PRICE_BRL):e.PRICE_ID,'line_items[0][quantity]':'1','phone_number_collection[enabled]':'true','name_collection[individual][enabled]':'true','name_collection[individual][optional]':'false','metadata[product]':'meow-catris','metadata[browser]':await hash(key),success_url:u.origin+'/?paid=1&session_id={CHECKOUT_SESSION_ID}',cancel_url:u.origin+'/#store'});
   return go(session.url,cookie('order',key,86400))
+ }
+ if(p==='/api/claim'&&req.method==='POST'){
+  if(!e.DB||!e.STRIPE_KEY||!e.ACCESS_SECRET)return reply('',503);
+  const id=(await req.text()).trim();
+  if(!/^cs_(live|test)_[a-zA-Z0-9]+$/.test(id))return reply('',400);
+  try{await grant(e,id)}catch(err){console.error('claim_grant',String(err?.message||err))}
+  const row=await run(e,'SELECT browser_hash,revoked FROM purchases WHERE id=? AND intent NOT IN (SELECT intent FROM revocations)',id).first();
+  if(!row||row.revoked)return reply(JSON.stringify({ok:false}),202,{'Content-Type':'application/json'});
+  const orderKey=read(req,'order');
+  const mine=!!orderKey&&equal(row.browser_hash,await hash(orderKey));
+  return reply(JSON.stringify(mine?{ok:true,key:await mac(e.ACCESS_SECRET,'meow-v1|'+id)}:{ok:true}),200,{'Content-Type':'application/json'})
  }
  if(p==='/api/access'&&req.method==='POST'){
   if(!e.DB)return reply('',503);
