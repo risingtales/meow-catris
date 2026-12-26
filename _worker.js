@@ -75,6 +75,10 @@ async function route(req,e){
   try{const pr=await stripe(e,'prices/'+e.PRICE_ID);out.price={id:pr.id,currency:pr.currency,unit_amount:pr.unit_amount,active:pr.active,livemode:pr.livemode,product:pr.product,type:pr.type}}catch(err){out.price_error=err.stripe||String(err.message)}
   try{const pl=await stripe(e,'payment_links?limit=10');out.payment_links=(pl.data||[]).map(x=>({id:x.id,active:x.active,currency:x.currency,livemode:x.livemode,url_host:(()=>{try{return new URL(x.url).host}catch{return null}})()}))}catch(err){out.plink_error=err.stripe||String(err.message)}
   try{const acct=await stripe(e,'account');out.account={country:acct.country,default_currency:acct.default_currency,charges_enabled:acct.charges_enabled,payouts_enabled:acct.payouts_enabled,details_submitted:acct.details_submitted,capabilities:Object.fromEntries(Object.entries(acct.capabilities||{}).filter(([k])=>['card_payments','pix_payments','transfers'].includes(k)))}}catch(err){out.account_error=err.stripe||String(err.message)}
+  try{const wh=await stripe(e,'webhook_endpoints?limit=10');out.webhooks=(wh.data||[]).map(x=>({url:x.url,status:x.status,livemode:x.livemode,events:x.enabled_events}))}catch(err){out.webhook_error=err.stripe||String(err.message)}
+  out.plink_items={};
+  for(const pl of (out.payment_links||[])){try{const li=await stripe(e,'payment_links/'+pl.id+'/line_items?limit=5');out.plink_items[pl.id]=(li.data||[]).map(x=>({quantity:x.quantity,amount_total:x.amount_total,currency:x.currency,price:x.price&&{id:x.price.id,currency:x.price.currency,unit_amount:x.price.unit_amount,product:x.price.product}}))}catch(err){out.plink_items[pl.id]={error:err.stripe||String(err.message)}}}
+  try{const rd=await fetch('https://api.resend.com/domains',{headers:{Authorization:'Bearer '+e.RESEND_KEY}});const rj=await rd.json().catch(()=>({}));out.resend={status:rd.status,domains:(rj.data||[]).map(d=>({name:d.name,status:d.status,region:d.region})),error:rj.message||rj.name||null}}catch(err){out.resend={error:String(err.message)}}
   return reply(JSON.stringify(out),200,{'Content-Type':'application/json'})
  }
  if(p==='/api/shop'){
