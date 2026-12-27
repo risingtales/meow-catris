@@ -92,14 +92,14 @@ async function route(req,e){
  if(u.protocol!=='https:')return reply('',403);
  if(p==='/atelier-7c94'||p==='/atelier-7c94/clientes')return admin(req,e,u);
  if(p==='/api/stripe'&&req.method==='POST')return webhook(req,e);
- if(req.method==='POST'&&req.headers.get('origin')!==u.origin)return reply('',403);
+ if(req.method==='POST'&&p!=='/comprar/stripe'&&p!=='/comprar/pix'&&req.headers.get('origin')!==u.origin)return reply('',403);
  if(p==='/api/shop'){
   const on=ready(e)&&u.origin===e.SITE_URL;
   return reply(JSON.stringify({card:on,pix:on&&e.PIX==='on'}))
  }
  if(p==='/comprar/stripe'||p==='/comprar/pix'){
   const pix=p.endsWith('pix');
-  if(!ready(e)||u.origin!==e.SITE_URL||req.method!=='POST'||pix&&e.PIX!=='on')return reply('',403);
+  if(!ready(e)||u.origin!==e.SITE_URL||!['POST','GET'].includes(req.method)||pix&&e.PIX!=='on')return reply('',403);
   const key=random();
   const session=await stripe(e,'checkout/sessions',{mode:'payment',currency:pix?'brl':'usd','allowed_payment_method_types[0]':pix?'pix':'card','line_items[0][price]':pix?(e.PRICE_ID_BRL||PRICE_BRL):e.PRICE_ID,'line_items[0][quantity]':'1','phone_number_collection[enabled]':'true','name_collection[individual][enabled]':'true','name_collection[individual][optional]':'false','metadata[product]':'meow-catris','metadata[browser]':await hash(key),success_url:u.origin+'/?paid=1&session_id={CHECKOUT_SESSION_ID}',cancel_url:u.origin+'/#store'});
   return go(session.url,cookie('order',key,86400))
