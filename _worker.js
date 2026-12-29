@@ -81,11 +81,32 @@ async function admin(req,e,u){
  if(!equal(await hash(req.headers.get('authorization')||''),await hash(expected)))return reply('Login necessário',401,{'WWW-Authenticate':'Basic realm="Meow Studio", charset="UTF-8"'});
  if(u.pathname==='/atelier-7c94/clientes'){
   if(!e.DB)return reply('D1 indisponível',503);
-  const page=Math.min(100000,Math.max(0,parseInt(u.searchParams.get('p'))||0));
-  const rows=(await run(e,'SELECT * FROM purchases ORDER BY paid_at DESC,id LIMIT 50 OFFSET ?',page*50).all()).results;
-  return html('<meta charset=utf-8><meta name=viewport content="width=device-width"><style>body{font:16px system-ui;background:#fff6ed;color:#43233a;padding:3%}td,th{padding:12px;text-align:left;border-bottom:1px solid #dab}</style><h1>Meow-Catris · Clientes</h1><a href="/atelier-7c94">Jogo</a><table><tr><th>Nome<th>E-mail<th>Telefone<th>BRL<th>Data UTC<th>Entrega</tr>'+rows.map(r=>'<tr>'+[r.name,r.email,r.phone,(r.amount/100).toFixed(2),new Date(r.paid_at*1000).toISOString().slice(0,16),r.revoked?'Revogado':r.sent?'Enviado':'Pendente'].map(x=>'<td>'+esc(x)+'</td>').join('')+'</tr>').join('')+'</table><a href="?p='+Math.max(0,page-1)+'">Anterior</a> · <a href="?p='+(page+1)+'">Próxima</a>')
+  await ensureLeads(e);
+  const buyers=(await run(e,'SELECT name,email,phone,paid_at AS at,amount FROM purchases ORDER BY paid_at DESC').all()).results;
+  const leads=(await run(e,'SELECT name,email,phone,created_at AS at FROM leads ORDER BY created_at DESC').all()).results;
+  const seen=new Map();
+  for(const r of leads)seen.set(r.email.toLowerCase(),{name:r.name,email:r.email,phone:r.phone,type:'lead',at:r.at,amount:''});
+  for(const r of buyers)seen.set((r.email||'').toLowerCase(),{name:r.name||seen.get((r.email||'').toLowerCase())?.name||'',email:r.email,phone:r.phone||seen.get((r.email||'').toLowerCase())?.phone||'',type:'comprador',at:r.at,amount:r.amount});
+  const rows=[...seen.values()].sort((a,b)=>b.at-a.at);
+  if(u.searchParams.get('format')==='csv'){
+   const q=v=>'"'+String(v??'').replaceAll('"','""')+'"';
+   const csv='nome,email,telefone,tipo,data_utc,valor_centavos\n'+rows.map(r=>[r.name,r.email,r.phone,r.type,new Date(r.at*1000).toISOString(),r.amount].map(q).join(',')).join('\n');
+   return reply(csv,200,{'Content-Type':'text/csv;charset=utf-8','Content-Disposition':'attachment; filename="meow-catris-clientes.csv"'});
+  }
+  return html('<meta charset=utf-8><meta name=viewport content="width=device-width"><style>body{font:16px system-ui;background:#fff6ed;color:#43233a;padding:3%}td,th{padding:12px;text-align:left;border-bottom:1px solid #dab}</style><h1>Meow-Catris · Clientes ('+rows.length+')</h1><p><a href="/atelier-7c94/clientes?format=csv">⬇ Exportar CSV</a> · <a href="/atelier-7c94">Jogo</a></p><table><tr><th>Nome<th>E-mail<th>Telefone<th>Tipo<th>Data UTC</tr>'+rows.map(r=>'<tr>'+[r.name,r.email,r.phone,r.type,new Date(r.at*1000).toISOString()].map(v=>'<td>'+esc(v??'')).join('')).join('')+'</table>');
  }
  return html(gameSource.replace('const Inspector=PlayerSettings;',()=>privatePanel+'\nconst Inspector=DevInspector;'))
+}
+
+async function ensureLeads(e){await run(e,'CREATE TABLE IF NOT EXISTS leads(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,email TEXT NOT NULL,phone TEXT NOT NULL,consent INTEGER NOT NULL,lang TEXT,source TEXT,created_at INTEGER NOT NULL)').run()}
+async function lead(req,e){
+ if(!e.DB)return reply(JSON.stringify({ok:false}),503,{'Content-Type':'application/json'});
+ let d;try{d=await req.json()}catch{return reply(JSON.stringify({ok:false,error:'json'}),400,{'Content-Type':'application/json'})}
+ const name=String(d.name||'').trim().slice(0,120),email=String(d.email||'').trim().toLowerCase().slice(0,200),phone=String(d.phone||'').trim().slice(0,40);
+ if(!name||!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)||phone.replace(/\D/g,'').length<8||d.consent!==true)return reply(JSON.stringify({ok:false,error:'fields'}),400,{'Content-Type':'application/json'});
+ await ensureLeads(e);
+ await run(e,'INSERT INTO leads(name,email,phone,consent,lang,source,created_at) VALUES(?,?,?,?,?,?,?)',name,email,phone,1,String(d.lang||'').slice(0,10),'site',now()).run();
+ return reply(JSON.stringify({ok:true}),200,{'Content-Type':'application/json'})
 }
 async function route(req,e){
  const u=new URL(req.url),p=u.pathname;
@@ -93,6 +114,7 @@ async function route(req,e){
  if(p==='/atelier-7c94'||p==='/atelier-7c94/clientes')return admin(req,e,u);
  if(p==='/api/stripe'&&req.method==='POST')return webhook(req,e);
  if(req.method==='POST'&&p!=='/comprar/stripe'&&p!=='/comprar/pix'&&req.headers.get('origin')!==u.origin)return reply('',403);
+ if(p==='/api/lead'&&req.method==='POST')return lead(req,e);
  if(p==='/api/shop'){
   const on=ready(e)&&u.origin===e.SITE_URL;
   return reply(JSON.stringify({card:on,pix:on&&e.PIX==='on'}))
