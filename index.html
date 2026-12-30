@@ -162,6 +162,7 @@ $('#stop').onclick=()=>{frame.pause();frame.remove();frame=null;scene=0;thumbs.f
   <label style="display:block;margin:10px 0"><span data-l="name"></span>*<input required name="name" autocomplete="name" style="width:100%;padding:12px;border-radius:12px;border:2px solid #ffb703;box-sizing:border-box"></label>
   <label style="display:block;margin:10px 0">E-mail*<input required type="email" name="email" autocomplete="email" style="width:100%;padding:12px;border-radius:12px;border:2px solid #ffb703;box-sizing:border-box"></label>
   <label style="display:block;margin:10px 0"><span data-l="phone"></span>*<input required type="tel" name="phone" autocomplete="tel" placeholder="+55 41 99999-9999" style="width:100%;padding:12px;border-radius:12px;border:2px solid #ffb703;box-sizing:border-box"></label>
+  <label style="display:block;margin:10px 0"><span data-l="country"></span>*<select required name="country" id="leadCountry" autocomplete="country" style="width:100%;padding:12px;border-radius:12px;border:2px solid #ffb703;box-sizing:border-box;background:#fff;font-size:17px"></select></label>
   <label style="display:flex;gap:8px;align-items:flex-start;margin:14px 0;font-size:14px"><input required type="checkbox" name="consent" style="margin-top:3px"><span data-l="consent"></span></label>
   <p id="leadError" style="color:#c0392b;min-height:1em;margin:4px 0"></p>
   <button type="submit" data-l="send" style="width:100%;padding:14px;border:0;border-radius:999px;background:#ff5d8f;color:#fff;font-weight:700;font-size:17px;cursor:pointer"></button>
@@ -173,14 +174,21 @@ $('#stop').onclick=()=>{frame.pause();frame.remove();frame=null;scene=0;thumbs.f
  var gate=document.getElementById('leadGate');
  try{if(localStorage.getItem('meow.lead')||sessionStorage.getItem('meow.lead.skip')){gate.remove();return}}catch(e){}
  var pt=(navigator.language||'').toLowerCase().indexOf('pt')===0;
- var t=pt?{text:'Deixe nome, e-mail e telefone/WhatsApp para receber novidades e ofertas do Meow-Catris. Sem spam; você pode pedir remoção quando quiser.',name:'Nome',phone:'Telefone / WhatsApp',consent:'Concordo em receber contato do Meow-Catris por e-mail e WhatsApp e com o uso dos meus dados para isso.',send:'Entrar no Clube 🐾',skip:'Agora não — só quero ver / já tenho chave',err:'Confira nome, e-mail, telefone e consentimento.'}
- :{text:'Leave your name, email and phone/WhatsApp to get Meow-Catris news and offers. No spam; ask us to remove your data anytime.',name:'Name',phone:'Phone / WhatsApp',consent:'I agree to be contacted by Meow-Catris by email and WhatsApp and to my data being used for that.',send:'Join the Club 🐾',skip:'Not now — just browsing / I have a key',err:'Check name, email, phone and consent.'};
+ var t=pt?{text:'Deixe nome, e-mail e telefone/WhatsApp para receber novidades e ofertas do Meow-Catris. Sem spam; você pode pedir remoção quando quiser.',name:'Nome',phone:'Telefone / WhatsApp',country:'Sua bandeirinha',consent:'Concordo em receber contato do Meow-Catris por e-mail e WhatsApp e com o uso dos meus dados para isso.',send:'Entrar no Clube 🐾',skip:'Agora não — só quero ver / já tenho chave',err:'Confira nome, e-mail, telefone, bandeirinha e consentimento.'}
+ :{text:'Leave your name, email and phone/WhatsApp to get Meow-Catris news and offers. No spam; ask us to remove your data anytime.',name:'Name',phone:'Phone / WhatsApp',country:'Your flag',consent:'I agree to be contacted by Meow-Catris by email and WhatsApp and to my data being used for that.',send:'Join the Club 🐾',skip:'Not now — just browsing / I have a key',err:'Check name, email, phone, flag and consent.'};
+ var codes='BR US PT ES MX AR CL CO PE UY PY BO EC VE GT CU DO PR CR PA HN SV NI JM TT BS BZ GY SR HT CA GB IE FR DE IT NL BE CH AT SE NO DK FI IS PL CZ SK HU RO BG GR HR RS BA AL MK ME SI EE LV LT UA RU TR IL AE SA QA KW EG MA DZ TN NG KE ZA GH CI SN CM AO MZ JP KR CN TW HK SG MY TH VN PH ID IN PK BD LK NP MM KH LA AU NZ FJ PG'.split(' ');
+ var flag=function(c){return c.replace(/./g,function(ch){return String.fromCodePoint(127397+ch.charCodeAt(0))})};
+ var names;try{names=new Intl.DisplayNames([pt?'pt':'en'],{type:'region'})}catch(e){}
+ var sel=document.getElementById('leadCountry');
+ codes.forEach(function(c){var o=document.createElement('option');o.value=c;o.textContent=flag(c)+' '+(names?names.of(c):c);sel.appendChild(o)});
+ var region=((navigator.language||'').split('-')[1]||'').toUpperCase();
+ sel.value=codes.indexOf(region)>=0?region:(pt?'BR':'US');
  document.getElementById('leadText').textContent=t.text;
  gate.querySelectorAll('[data-l]').forEach(function(el){el.textContent=t[el.dataset.l]});
  document.getElementById('leadSkip').onclick=function(){try{sessionStorage.setItem('meow.lead.skip','1')}catch(e){}gate.remove()};
  document.getElementById('leadForm').onsubmit=function(ev){
   ev.preventDefault();var f=ev.target;
-  fetch('/api/lead',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:f.name.value,email:f.email.value,phone:f.phone.value,consent:f.consent.checked,lang:pt?'pt':'en'})})
+  fetch('/api/lead',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:f.name.value,email:f.email.value,phone:f.phone.value,country:f.country.value,consent:f.consent.checked,lang:pt?'pt':'en'})})
   .then(function(r){if(!r.ok)throw 0;try{localStorage.setItem('meow.lead','1')}catch(e){}gate.remove()})
   .catch(function(){document.getElementById('leadError').textContent=t.err});
  };
